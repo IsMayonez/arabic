@@ -24,6 +24,7 @@
     <a href="#lernen" data-v="lernen">Lernen</a>
     <a href="#quiz" data-v="quiz">Quiz</a>
     <a href="#schreiben" data-v="schreiben">Schreiben</a>
+    <a href="#formen" data-v="formen">Formen</a>
     <a href="#liste" data-v="liste">Wortliste</a>
     <a href="#optionen" data-v="optionen">Optionen</a>
   </nav>
@@ -33,6 +34,15 @@
   <section id="v-lernen" class="view" hidden></section>
   <section id="v-quiz" class="view" hidden></section>
   <section id="v-schreiben" class="view" hidden></section>
+  <section id="v-formen" class="view" hidden>
+    <div class="fmodes" role="tablist" aria-label="Übungsart">
+      <button role="tab" data-fmode="karten">Karten</button>
+      <button role="tab" data-fmode="erkennen">Erkennen</button>
+      <button role="tab" data-fmode="schreiben">Schreiben</button>
+      <button role="tab" data-fmode="satz">Lückensatz</button>
+    </div>
+    <div id="f-body"></div>
+  </section>
 
   <section id="v-liste" class="view" hidden>
     <div class="bar">
@@ -78,6 +88,29 @@
         </fieldset>
         <p class="small"><b>Themen</b> (keins gewählt = alle)</p>
         <div class="chips" id="o-cats"></div>
+      </div>
+      <div class="panel">
+        <h2>Formen</h2>
+        <label class="row" for="o-fnew">Neue Formen pro Tag: <b id="o-fnew-v"></b></label>
+        <input id="o-fnew" type="range" min="5" max="30" step="5">
+        <fieldset id="o-ftopics">
+          <legend>Themen</legend>
+          <label><input type="checkbox" value="praep"> Präpositionen (ʕandi, maʕāya …)</label>
+          <label><input type="checkbox" value="nomen"> Nomen mit Besitz (kitābi …)</label>
+          <label><input type="checkbox" value="verb"> Verben</label>
+        </fieldset>
+        <fieldset id="o-fforms">
+          <legend>Verbformen</legend>
+          <label><input type="checkbox" value="grund"> Grundform (aktib)</label>
+          <label><input type="checkbox" value="bi"> Gegenwart mit b- (baktib)</label>
+          <label><input type="checkbox" value="ha"> Zukunft mit ḥa- (ḥaktib)</label>
+          <label><input type="checkbox" value="neg"> Verneinung (mabaktibš, miš ḥaktib)</label>
+        </fieldset>
+        <fieldset>
+          <legend>Personen</legend>
+          <div class="chips" id="o-fpers"></div>
+        </fieldset>
+        <p class="muted small">Stufen und Richtung gelten wie bei den Wörtern.</p>
       </div>
       <div class="panel">
         <h2>Umschrift lesen</h2>
@@ -132,6 +165,14 @@
   </section>
 </main>
 
+<dialog id="ftab" class="ftab" aria-labelledby="ftab-h">
+  <div class="ftab-head">
+    <h2 id="ftab-h"></h2>
+    <button class="btn ghost" id="ftab-x" type="button">Schließen</button>
+  </div>
+  <div id="ftab-body"></div>
+</dialog>
+
 <footer class="wrap foot muted small">
   Nur ägyptischer Dialekt (ʕāmmiyya), kein Hocharabisch. Wortschatz: <span id="total"></span> Wörter in <span id="ncat"></span> Themen. <span id="syncline"></span>
 </footer>
@@ -140,6 +181,14 @@
 <script src="words2.js"></script>
 <script src="words3.js"></script>
 <script src="words4.js"></script>
+<script src="formen-personen.js"></script>
+<script src="formen-praepositionen.js"></script>
+<script src="formen-nomen.js"></script>
+<script src="formen-verben.js"></script>
+<script src="formen-saetze.js"></script>
+<script src="formen-pruefliste.js"></script>
+<script src="formen-engine.js"></script>
 <script src="app.js"></script>
+<script src="formen-ui.js"></script>
 </body>
 </html>

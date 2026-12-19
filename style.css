@@ -39,7 +39,7 @@ h2{font-size:20px;margin:0 0 10px}
 .stat b{font-size:26px}
 .stat span{font-size:13px;opacity:.85}
 .tabs{display:flex;gap:4px;overflow-x:auto;padding-bottom:0}
-.tabs a{color:var(--lapis-ink);text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap;opacity:.85}
+.tabs a{flex:none;color:var(--lapis-ink);text-decoration:none;padding:10px 14px;border-radius:10px 10px 0 0;font-weight:600;white-space:nowrap;opacity:.85}
 .tabs a:hover{opacity:1;background:rgba(255,255,255,.1)}
 .tabs a[aria-current=page]{background:var(--bg);color:var(--ink);opacity:1}
 .tabs a:focus-visible{outline:3px solid #fff;outline-offset:-3px}
@@ -125,7 +125,47 @@ input[type=range]{width:100%;accent-color:var(--tq);min-height:36px}
 .legend b{color:var(--tq);display:inline-block;min-width:3.2em}
 .foot{padding-bottom:28px}
 
+/* Formen-Trainer */
+.fmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px;max-width:560px}
+.fmodes button{min-height:44px;padding:6px 8px;border-radius:99px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer}
+.fmodes button[aria-selected=true]{background:var(--tq);border-color:var(--tq);color:light-dark(#fff,#06201e)}
+.fmodes button:focus-visible,.linkbtn:focus-visible,.fbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#v-formen .score{margin-bottom:12px}
+.fx{color:var(--tq)}
+.ftr{color:var(--ink)}
+.tr .fx{color:var(--tq)}
+.fbase{font-family:var(--ar);font-size:30px;direction:rtl;color:var(--muted)}
+.linkbtn{background:none;border:0;color:var(--tq);font-weight:600;text-decoration:underline;cursor:pointer;min-height:44px;font-size:15px;padding:4px 8px}
+.fbtn{margin-top:4px;font-size:12px;padding:2px 10px;border-radius:99px;border:1.5px solid var(--tq);background:transparent;color:var(--tq);font-weight:700;cursor:pointer;min-height:28px}
+.fsent-de{font-size:clamp(22px,5vw,32px)}
+.fsent-ar{font-family:var(--ar);font-size:clamp(28px,7vw,40px);line-height:1.6;font-weight:700}
+.gap{display:inline-block;min-width:3.5em;border-bottom:3px solid var(--gold);line-height:1.1}
+.gap.filled{min-width:0;color:var(--tq);border-bottom-color:var(--tq)}
+dialog.ftab{border:1.5px solid var(--line);border-radius:18px;background:var(--panel);color:var(--ink);padding:16px;width:min(760px,calc(100vw - 16px));max-height:calc(100dvh - 24px)}
+dialog.ftab::backdrop{background:rgba(0,0,0,.45)}
+.ftab-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.ftab-head h2{margin:0}
+.ftab-head h2 [lang=ar]{font-size:26px}
+table.forms{border-collapse:collapse;width:100%}
+.forms th,.forms td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:middle}
+.forms thead th{font-size:13px;color:var(--muted);font-weight:600;text-align:center}
+.forms tbody th{text-align:start;font-weight:600;white-space:nowrap}
+.forms tr.off{opacity:.55}
+.forms td{text-align:center}
+.fcell{display:flex;flex-direction:column;align-items:center;line-height:1.3;padding:2px 0}
+.fcell+.fcell{border-top:1px dashed var(--line);margin-top:4px;padding-top:6px}
+.fcell .fa{font-family:var(--ar);font-size:22px;direction:rtl}
+.fcell .ft{font-size:14px;white-space:nowrap}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--muted) 45%,transparent);margin-inline-end:5px;vertical-align:middle}
+.dot.lernt{background:var(--gold)}
+.dot.sicher{background:var(--tq)}
+.legend-dots .dot{margin-inline-start:10px}
+
 @media(max-width:600px){
+  .fmodes button{font-size:14px;padding:6px 2px}
+  .tabs a{padding:10px 11px}
+  .fcell .fa{font-size:19px}
+  .forms th,.forms td{padding:5px 4px}
   .brand-ar{font-size:30px}
   .stat b{font-size:20px}
   .rate small{font-size:12px}
