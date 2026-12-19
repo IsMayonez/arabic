@@ -93,6 +93,7 @@ textarea{width:100%;margin-top:10px;font-size:13px;font-family:ui-monospace,mono
 /* typing */
 .typebox{display:flex;gap:10px;flex-wrap:wrap}
 .typebox input{flex:1 1 220px;font-size:20px;min-height:52px}
+.secret{-webkit-text-security:disc}
 
 /* list */
 .bar{display:flex;gap:10px;flex-wrap:wrap}
