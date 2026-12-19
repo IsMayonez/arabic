@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kalām Maṣri – Ägyptisch-Arabisch Vokabeltrainer</title>
-<meta name="claude:search" content="Ein Vokabeltrainer für Ägyptisch-Arabisch (Dialekt aus Kairo, kein Hocharabisch) mit über 1000 Alltagswörtern in arabischer Schrift, Umschrift und Deutsch. Man lernt mit Karteikarten und Wiederholungssystem, Multiple-Choice-Quiz und Schreibübungen. Lapisblaues Kopfband, sandfarbener Grund, große arabische Schrift. Ähnlich wie Anki oder ein Karteikasten.">
+<meta name="claude:search" content="Ein Vokabeltrainer für Ägyptisch-Arabisch (Dialekt aus Kairo, kein Hocharabisch) mit über 1000 Alltagswörtern in arabischer Schrift, Umschrift und Deutsch. Man lernt mit Karteikarten und Wiederholungssystem, Multiple-Choice-Quiz und Schreibübungen; der Fortschritt lässt sich über einen privaten GitHub Gist zwischen Geräten synchronisieren. Lapisblaues Kopfband, sandfarbener Grund, große arabische Schrift. Ähnlich wie Anki oder ein Karteikasten.">
 <meta name="description" content="Vokabeltrainer für Ägyptisch-Arabisch mit Karteikarten, Quiz und Schreibübung.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -95,6 +95,29 @@
         <p class="muted small">Verben stehen als „er hat …“ / „er …“, z. B. katab / yiktib. Für die normale Gegenwart kommt <b>bi-</b> davor (biyiktib = er schreibt), für die Zukunft <b>ḥa-</b> (ḥayiktib).</p>
       </div>
       <div class="panel">
+        <h2>Geräte synchronisieren</h2>
+        <div id="s-setup">
+          <p class="small">Speichert deinen Fortschritt in einem privaten GitHub Gist, damit Handy und Laptop denselben Stand haben. Einmal pro Gerät einrichten:</p>
+          <ol class="small steps">
+            <li><a href="https://github.com/settings/tokens/new?scopes=gist&amp;description=Kalam%20Masri%20Sync" target="_blank" rel="noopener">Token auf GitHub erstellen</a>: nur das Häkchen „gist“ setzen, Ablaufdatum nach Wunsch, „Generate token“.</li>
+            <li>Token hier einfügen und verbinden. Auf jedem Gerät denselben Token benutzen.</li>
+          </ol>
+          <div class="typebox">
+            <input id="s-tok" type="password" placeholder="ghp_…" aria-label="GitHub-Token" autocomplete="off" spellcheck="false">
+            <button id="s-con" class="btn">Verbinden</button>
+          </div>
+          <p class="muted small">Der Token bleibt nur in diesem Browser und geht ausschließlich an GitHub. Funktioniert auf deiner GitHub-Pages-Seite, nicht in der Claude-Vorschau.</p>
+        </div>
+        <div id="s-on" hidden>
+          <p class="small">Verbunden mit deinem privaten Gist. Änderungen werden nach ein paar Sekunden automatisch gespeichert und beim Öffnen geladen.</p>
+          <div class="btns">
+            <button id="s-now" class="btn">Jetzt synchronisieren</button>
+            <button id="s-off" class="btn ghost">Trennen</button>
+          </div>
+        </div>
+        <p class="small" id="s-msg" aria-live="polite"></p>
+      </div>
+      <div class="panel">
         <h2>Fortschritt sichern</h2>
         <p class="small">Dein Fortschritt liegt nur in diesem Browser. Kopiere ihn, um ihn auf ein anderes Gerät zu bringen.</p>
         <div class="btns">
@@ -110,7 +133,7 @@
 </main>
 
 <footer class="wrap foot muted small">
-  Nur ägyptischer Dialekt (ʕāmmiyya), kein Hocharabisch. Wortschatz: <span id="total"></span> Wörter in <span id="ncat"></span> Themen.
+  Nur ägyptischer Dialekt (ʕāmmiyya), kein Hocharabisch. Wortschatz: <span id="total"></span> Wörter in <span id="ncat"></span> Themen. <span id="syncline"></span>
 </footer>
 
 <script src="words1.js"></script>

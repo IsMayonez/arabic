@@ -27,7 +27,8 @@ function load() {
   S.day = S.day || { d: 0, n: 0 };
   S.streak = S.streak || { last: 0, n: 0 };
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (window.syncSoon) window.syncSoon(); }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
 load();
 
 const today = () => { const d = new Date(); return Math.floor((d - d.getTimezoneOffset() * 6e4) / 864e5); };
@@ -117,6 +118,7 @@ function rate(q) {
     c.e = Math.min(3, Math.max(1.3, c.e + [0, -.15, 0, .15][q]));
     c.i = iv; c.r++; c.due = today() + iv;
   }
+  c.t = Date.now();
   S.cards[w.id] = c;
   if (fresh) { newToday(); S.day.n++; if (extraNew) extraNew--; }
   touchStreak(); save();
@@ -220,7 +222,7 @@ function answerQuiz(i) {
 }
 function punish(w) {
   const c = S.cards[w.id];
-  if (c && c.due > today()) { c.due = today(); c.r = Math.max(1, c.r - 1); c.i = Math.max(1, Math.round(c.i / 2)); save(); renderStats(); }
+  if (c && c.due > today()) { c.t = Date.now(); c.due = today(); c.r = Math.max(1, c.r - 1); c.i = Math.max(1, Math.round(c.i / 2)); save(); renderStats(); }
 }
 
 // ---------- Schreiben ----------
@@ -310,7 +312,7 @@ function renderOpts() {
     changed();
   });
 }
-function changed() { save(); Q = []; cur = null; qz = null; ty = null; renderStats(); }
+function changed() { S.optT = Date.now(); save(); Q = []; cur = null; qz = null; ty = null; renderStats(); }
 $('o-new').oninput = e => { S.opt.newPerDay = +e.target.value; $('o-new-v').textContent = S.opt.newPerDay; changed(); };
 document.querySelectorAll('input[name=dir]').forEach(r => r.onchange = () => { S.opt.dir = r.value; changed(); });
 document.querySelectorAll('input[name=lv]').forEach(c => c.onchange = () => {
@@ -337,7 +339,7 @@ $('o-imp').onclick = () => {
 let resetArmed = false;
 $('o-reset').onclick = () => {
   if (!resetArmed) { resetArmed = true; $('o-reset').textContent = 'Sicher? Nochmal tippen zum Löschen'; setTimeout(() => { resetArmed = false; $('o-reset').textContent = 'Allen Fortschritt löschen'; }, 4000); return; }
-  S.cards = {}; S.day = { d: 0, n: 0 }; S.streak = { last: 0, n: 0 }; changed();
+  S.cards = {}; S.day = { d: 0, n: 0 }; S.streak = { last: 0, n: 0 }; S.resetAt = Date.now(); changed();
   resetArmed = false; $('o-reset').textContent = 'Allen Fortschritt löschen'; $('o-msg').textContent = 'Fortschritt gelöscht.';
 };
 
@@ -367,6 +369,96 @@ document.addEventListener('keydown', e => {
     if (!qz.done && /^[1-4]$/.test(e.key)) answerQuiz(+e.key - 1);
   }
 });
+
+
+// ---------- Sync über privaten GitHub Gist ----------
+const SKEY = 'eg-vokabeln-sync', FILE = 'kalam-masri.json', DESC = 'Kalam Masri Lernfortschritt';
+let SY = {}; try { SY = JSON.parse(localStorage.getItem(SKEY)) || {}; } catch (e) {}
+const saveSY = () => { try { localStorage.setItem(SKEY, JSON.stringify(SY)); } catch (e) {} };
+let syncing = false, again = false, timer = 0;
+function merge(a, b) {
+  const resetAt = Math.max(a.resetAt || 0, b.resetAt || 0);
+  const cards = {};
+  for (const src of [a.cards || {}, b.cards || {}]) for (const [id, c] of Object.entries(src)) {
+    if (!cards[id] || (c.t || 0) > (cards[id].t || 0)) cards[id] = c;
+  }
+  if (resetAt) for (const id in cards) if ((cards[id].t || 0) <= resetAt) delete cards[id];
+  const pick = (x, y, k) => (x[k] || 0) >= (y[k] || 0) ? x : y;
+  const da = a.day || { d: 0, n: 0 }, db = b.day || { d: 0, n: 0 };
+  const sa = a.streak || { last: 0, n: 0 }, sb = b.streak || { last: 0, n: 0 };
+  return {
+    cards, resetAt,
+    opt: pick(a, b, 'optT').opt || a.opt || b.opt, optT: Math.max(a.optT || 0, b.optT || 0),
+    day: da.d === db.d ? { d: da.d, n: Math.max(da.n, db.n) } : (da.d > db.d ? da : db),
+    streak: sa.last === sb.last ? { last: sa.last, n: Math.max(sa.n, sb.n) } : (sa.last > sb.last ? sa : sb)
+  };
+}
+async function gh(path, opts = {}) {
+  const r = await fetch('https://api.github.com' + path, Object.assign({}, opts, { headers: { Authorization: 'Bearer ' + SY.token, Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' } }));
+  if (r.status === 401) throw new Error('Token ungültig oder abgelaufen.');
+  if (r.status === 403 || r.status === 404) throw new Error('Token hat keine Gist-Berechtigung.');
+  if (!r.ok) throw new Error('GitHub antwortet mit Fehler ' + r.status + '.');
+  return r.json();
+}
+async function findGist() {
+  for (let page = 1; page <= 5; page++) {
+    const list = await gh('/gists?per_page=100&page=' + page);
+    const g = list.find(x => x.files && x.files[FILE]);
+    if (g) return g.id;
+    if (list.length < 100) break;
+  }
+  const g = await gh('/gists', { method: 'POST', body: JSON.stringify({ description: DESC, public: false, files: { [FILE]: { content: JSON.stringify(S) } } }) });
+  return g.id;
+}
+function syncMsg(t) { $('s-msg').textContent = t; $('syncline').textContent = SY.token ? t : ''; }
+async function sync() {
+  if (!SY.token) return;
+  if (syncing) { again = true; return; }
+  syncing = true;
+  try {
+    if (!SY.gist) { SY.gist = await findGist(); saveSY(); }
+    const g = await gh('/gists/' + SY.gist);
+    const f = g.files && g.files[FILE];
+    let remote = {};
+    if (f) remote = JSON.parse(f.truncated ? await (await fetch(f.raw_url)).text() : (f.content || '{}'));
+    const before = JSON.stringify(S);
+    const m = merge(S, remote && typeof remote === 'object' ? remote : {});
+    Object.assign(S, m);
+    try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
+    const out = JSON.stringify(S);
+    if (out !== JSON.stringify(remote)) await gh('/gists/' + SY.gist, { method: 'PATCH', body: JSON.stringify({ files: { [FILE]: { content: out } } }) });
+    if (out !== before) { Q = []; cur = null; qz = null; ty = null; route(); }
+    SY.last = Date.now(); saveSY();
+    syncMsg('Synchronisiert um ' + new Date(SY.last).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '.');
+  } catch (e) {
+    syncMsg('Sync fehlgeschlagen: ' + (e && e.message && !/fetch/i.test(e.message) ? e.message : 'keine Verbindung zu GitHub.') + ' Dein Fortschritt ist lokal gespeichert.');
+  } finally {
+    syncing = false;
+    if (again) { again = false; sync(); }
+  }
+}
+window.syncSoon = () => { if (!SY.token) return; clearTimeout(timer); timer = setTimeout(sync, 4000); };
+function renderSync() {
+  $('s-setup').hidden = !!SY.token; $('s-on').hidden = !SY.token;
+  if (!SY.token) syncMsg('');
+}
+$('s-con').onclick = async () => {
+  const t = $('s-tok').value.trim();
+  if (!t) { syncMsg('Bitte zuerst den Token einfügen.'); return; }
+  SY = { token: t }; saveSY(); $('s-tok').value = '';
+  renderSync(); syncMsg('Verbinde …');
+  await sync();
+  if (!SY.last) { const m = $('s-msg').textContent; SY = {}; saveSY(); renderSync(); syncMsg(m || 'Verbindung fehlgeschlagen.'); }
+};
+$('s-now').onclick = () => { syncMsg('Synchronisiere …'); sync(); };
+$('s-off').onclick = () => { SY = {}; saveSY(); clearTimeout(timer); renderSync(); syncMsg('Getrennt. Der Gist auf GitHub bleibt erhalten.'); };
+document.addEventListener('visibilitychange', () => {
+  if (!SY.token) return;
+  if (document.visibilityState === 'hidden' && timer) { clearTimeout(timer); timer = 0; sync(); }
+  if (document.visibilityState === 'visible') sync();
+});
+renderSync();
+if (SY.token) sync();
 
 $('total').textContent = W.length;
 $('ncat').textContent = CATS.length;
