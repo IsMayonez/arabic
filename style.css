@@ -126,7 +126,7 @@ input[type=range]{width:100%;accent-color:var(--tq);min-height:36px}
 .foot{padding-bottom:28px}
 
 /* Formen-Trainer */
-.fmodes{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:14px;max-width:560px}
+.fmodes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-bottom:14px;max-width:700px}
 .fmodes button{min-height:44px;padding:6px 8px;border-radius:99px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer}
 .fmodes button[aria-selected=true]{background:var(--tq);border-color:var(--tq);color:light-dark(#fff,#06201e)}
 .fmodes button:focus-visible,.linkbtn:focus-visible,.fbtn:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
@@ -154,15 +154,29 @@ table.forms{border-collapse:collapse;width:100%}
 .forms td{text-align:center}
 .fcell{display:flex;flex-direction:column;align-items:center;line-height:1.3;padding:2px 0}
 .fcell+.fcell{border-top:1px dashed var(--line);margin-top:4px;padding-top:6px}
-.fcell .fa{font-family:var(--ar);font-size:22px;direction:rtl}
+.fcell .fa{font-family:var(--ar);font-size:22px;direction:rtl;unicode-bidi:isolate;white-space:nowrap}
+.fcell [lang=ar]{unicode-bidi:isolate}
 .fcell .ft{font-size:14px;white-space:nowrap}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:color-mix(in srgb,var(--muted) 45%,transparent);margin-inline-end:5px;vertical-align:middle}
 .dot.lernt{background:var(--gold)}
 .dot.sicher{background:var(--tq)}
 .legend-dots .dot{margin-inline-start:10px}
+.lk-tabs{display:flex;gap:4px;border-bottom:1.5px solid var(--line);margin-bottom:12px;overflow-x:auto}
+.lk-tabs button{flex:none;background:none;border:0;border-bottom:3px solid transparent;padding:8px 14px;min-height:44px;font-weight:600;color:var(--muted);cursor:pointer;margin-bottom:-1.5px}
+.lk-tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tq)}
+.lk-tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
+.lk-panel{padding:14px}
+.lk-panel select{width:100%;max-width:480px}
+.lk-panel h3{margin:14px 0 6px;font-size:20px}
+.lk-panel h3 [lang=ar]{font-size:24px}
+.lk-scroll{margin-top:10px}
+.lk tbody th,.lk thead th:first-child{position:sticky;inset-inline-start:0;background:var(--panel);z-index:1}
+.lk thead th{white-space:nowrap}
+.lk thead th [lang=ar]{font-size:18px}
 
 @media(max-width:600px){
-  .fmodes button{font-size:14px;padding:6px 2px}
+  .fmodes button{font-size:13px;padding:6px 1px}
+  .lk tbody th{font-size:14px}
   .tabs a{padding:10px 11px}
   .fcell .fa{font-size:19px}
   .forms th,.forms td{padding:5px 4px}

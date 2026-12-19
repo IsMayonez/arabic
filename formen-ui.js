@@ -334,6 +334,7 @@ function cell(f) {
     ${f.art === 'nomen' ? `<span class="muted small">${esc(f.de.replace(/ \(.*\)$/, ''))}</span>` : ''}
   </div>`;
 }
+const personHead = p => `<span lang="ar">${esc((P[p] || {}).ar || '')}</span> <span class="ftr">${esc((P[p] || {}).tr || p)}</span><br><span class="muted small">${esc(plabel(p))}</span>`;
 function openTable(key) {
   const w = D.wordByKey[key], dlg = $('ftab');
   if (!w || !dlg) return;
@@ -343,7 +344,7 @@ function openTable(key) {
     <div class="scroll"><table class="forms">
       <thead><tr><th>Person</th>${cols.map(c => `<th>${esc(c[1])}</th>`).join('')}</tr></thead>
       <tbody>${PERS.map(p => `<tr${S().opt.fPers.includes(p) ? '' : ' class="off"'}>
-        <th><span lang="ar">${esc((P[p] || {}).ar || '')}</span> <span class="ftr">${esc((P[p] || {}).tr || p)}</span><br><span class="muted small">${esc(plabel(p))}</span></th>
+        <th>${personHead(p)}</th>
         ${cols.map(([forms]) => `<td>${forms.split(',').map(x => (w.forms[x] || {})[p]).filter(Boolean).map(cell).join('')}</td>`).join('')}
       </tr>`).join('')}</tbody>
     </table></div>
@@ -356,6 +357,73 @@ function openTable(key) {
   $('ftab-x').onclick = close;
   dlg.addEventListener('click', e => { if (e.target === dlg) close(); });
 })();
+
+// ---------- Tabellen (Nachschlagen) ----------
+// Jede Ansicht: Auswahl oben, erster Eintrag = Überblick (Muster), danach die einzelnen Wörter.
+let lk = { art: 'verb', sel: { verb: '', praep: '', nomen: '' } };
+const LK_ARTEN = [['verb', 'Verben'], ['praep', 'Präpositionen'], ['nomen', 'Nomen']];
+const VERB_SPALTEN = [['grund', 'Grundform'], ['bi', 'b-'], ['ha', 'ḥa-'], ['neg_bi', 'verneint b-'], ['neg_ha', 'verneint ḥa-']];
+const wordsOf = art => D.words.filter(w => w.art === art);
+const dots = '<span class="muted">…</span>';
+// Nur Vorsilbe und Endung, Stamm als „…“
+const patCell = f => (f ? `<div class="fcell">
+    <span class="fa" lang="ar">${fx(f.pa[0])}${dots}${fx(f.pa[2])}</span>
+    <span class="ft">${fx(f.p[0])}${dots}${fx(f.p[2])}</span>
+  </div>` : '');
+const exCell = f => (f ? `<div class="fcell"><span class="ft">${colTr(f)}</span><span class="muted small" lang="ar" dir="rtl">${colAr(f)}</span></div>` : '');
+function personTable(cols, cellFn) {
+  return `<div class="scroll lk-scroll"><table class="forms lk">
+    <thead><tr><th>Person</th>${cols.map(c => `<th>${c[0]}</th>`).join('')}</tr></thead>
+    <tbody>${PERS.map(p => `<tr><th>${personHead(p)}</th>${cols.map(c => `<td>${cellFn(c[1], p)}</td>`).join('')}</tr>`).join('')}</tbody>
+  </table></div>`;
+}
+const head = w => `<span class="ftr">${esc(w.tr)}</span> <span lang="ar">${esc(w.ar)}</span>`;
+function lkSelect(options) {
+  const cur = lk.sel[lk.art];
+  return `<select id="lk-sel" aria-label="Auswahl">${options.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+}
+const LOOKUP = {
+  verb() {
+    const ws = wordsOf('verb');
+    const sel = lkSelect([['', 'Muster: Vorsilben und Endungen'], ...ws.map(w => [w.key, `${w.tr} · ${w.ar} – ${w.de}`])]);
+    const w = D.wordByKey[lk.sel.verb];
+    if (w) return sel + `<h3>${head(w)} <span class="muted small">${esc(w.de)}</span></h3>` +
+      personTable(VERB_SPALTEN.map(([f, t]) => [esc(t), f]), (f, p) => (w.forms[f] && w.forms[f][p] ? cell(w.forms[f][p]) : ''));
+    const m = ws.find(x => x.regel && x.klasse === 'regulär') || ws[0];
+    if (!m) return sel;
+    return sel + `<h3>Muster <span class="muted small">wie ${esc(m.tr)}</span></h3>` +
+      personTable(VERB_SPALTEN.map(([f, t]) => [esc(t), f]), (f, p) => patCell(m.forms[f] && m.forms[f][p]));
+  },
+  praep() {
+    const ws = wordsOf('praep');
+    const sel = lkSelect([['', 'Alle Präpositionen'], ['neg', 'Alle Präpositionen, verneint'], ...ws.map(w => [w.key, `${w.tr} · ${w.ar} – ${w.de}`])]);
+    const w = D.wordByKey[lk.sel.praep];
+    if (w) return sel + `<h3>${head(w)} <span class="muted small">${esc(w.de)}</span></h3>` +
+      personTable([['positiv', 'pos'], ['verneint', 'neg']].filter(c => w.forms[c[1]]), (f, p) => (w.forms[f][p] ? cell(w.forms[f][p]) : ''));
+    const form = lk.sel.praep === 'neg' ? 'neg' : 'pos';
+    return sel + personTable(ws.filter(x => x.forms[form]).map(x => [head(x), x]), (x, p) => (x.forms[form][p] ? cell(x.forms[form][p]) : ''));
+  },
+  nomen() {
+    const ws = wordsOf('nomen');
+    const sel = lkSelect([['', 'Muster: Endungen'], ...ws.map(w => [w.key, `${w.tr} · ${w.ar} – ${w.de}`])]);
+    const w = D.wordByKey[lk.sel.nomen];
+    if (w) return sel + `<h3>${head(w)} <span class="muted small">${esc(w.de)}</span></h3>` +
+      personTable([['Besitz', 'poss']], (f, p) => (w.forms.poss && w.forms.poss[p] ? cell(w.forms.poss[p]) : ''));
+    // Eine Spalte je Nomen-Klasse, mit dem ersten Nomen der Klasse als Beispiel
+    const ex = ['K', 'KK', 'F', 'V'].map(k => ws.find(x => x.klasse === k && x.forms.poss)).filter(Boolean);
+    return sel + personTable(ex.map(x => [`wie ${head(x)}`, x]), (x, p) => {
+      const f = x.forms.poss[p];
+      return f ? patCell(f) + exCell(f) : '';
+    });
+  }
+};
+function renderLookup(v) {
+  v.innerHTML = `<div class="lk-tabs" role="tablist" aria-label="Thema">${LK_ARTEN.map(([a, t]) => `<button role="tab" data-lk="${a}" aria-selected="${a === lk.art}">${t}</button>`).join('')}</div>
+    <div class="panel lk-panel">${LOOKUP[lk.art]()}</div>`;
+  v.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => { lk.art = b.dataset.lk; render(); });
+  const s = $('lk-sel');
+  if (s) s.onchange = () => { lk.sel[lk.art] = s.value; render(); $('lk-sel').focus(); };
+}
 
 // ---------- Wortliste: Knopf „Formen“ ----------
 // Einträge im Thema „Verben“ (katab / yiktib) passen nur zu Verben, alle anderen nur zu Präpositionen und Nomen.
@@ -406,7 +474,7 @@ if ($('o-fnew')) {
 
 // ---------- Modus & Navigation ----------
 let mode = 'karten';
-const MODES = { karten: renderKarten, erkennen: renderErkennen, schreiben: renderWrite, satz: renderSatz };
+const MODES = { karten: renderKarten, erkennen: renderErkennen, schreiben: renderWrite, satz: renderSatz, tabellen: renderLookup };
 function render() {
   if (K.view !== 'formen') return;
   document.querySelectorAll('[data-fmode]').forEach(b => b.setAttribute('aria-selected', String(b.dataset.fmode === mode)));

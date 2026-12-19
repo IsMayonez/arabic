@@ -268,7 +268,7 @@ function build(F) {
   // Nomen
   D.nomen.forEach((n, wi) => {
     const art = n.de.split(' ')[0], rest = n.de.slice(art.length + 1);
-    const w = { key: 'nomen|' + n.tr, art: 'nomen', wort: n.tr, ar: n.ar, tr: n.tr, de: n.de, lv: n.lv, note: '', wi, forms: {},
+    const w = { key: 'nomen|' + n.tr, art: 'nomen', wort: n.tr, ar: n.ar, tr: n.tr, de: n.de, lv: n.lv, note: '', wi, forms: {}, klasse: n.k,
       formen: ['poss'], matchAr: [n.ar], matchTr: [n.tr] };
     words.push(w);
     if (n.k !== 'V' && !D.suffixe[n.k]) return;
@@ -283,6 +283,7 @@ function build(F) {
   D.verben.forEach((v, wi) => {
     const inf = v.inf.split(',')[0].trim();
     const w = { key: 'verb|' + v.tr, art: 'verb', wort: v.tr, ar: v.ar, tr: v.tr, de: v.inf, lv: v.lv, wi, forms: {},
+      klasse: v.k, regel: !v.vokal && !Object.keys(v.ex).length,
       note: `Vergangenheit (er): ${v.ptr} · ${v.par}`,
       formen: ['grund', 'bi', 'ha', 'neg_bi', 'neg_ha'], matchAr: [v.ar, v.par], matchTr: [v.tr, v.ptr] };
     words.push(w);
