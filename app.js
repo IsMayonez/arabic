@@ -16,7 +16,12 @@ const byId = Object.fromEntries(W.map(w => [w.id, w]));
 
 // ---------- Speicher ----------
 const KEY = 'eg-vokabeln-v1';
-const defOpt = { newPerDay: 15, dir: 'ar', tr: true, voice: true, levels: [1, 2, 3], cats: [] };
+const defOpt = {
+  newPerDay: 15, dir: 'ar', tr: true, voice: true, levels: [1, 2, 3], cats: [],
+  // Formen-Trainer
+  fNew: 10, fTopics: ['praep', 'nomen', 'verb'], fForms: ['grund', 'bi', 'ha', 'neg'],
+  fPers: ['ana', 'inta', 'inti', 'huwwa', 'hiyya', 'iḥna', 'intu', 'humma']
+};
 let S;
 function load() {
   let raw = null;
@@ -25,6 +30,7 @@ function load() {
   S.cards = S.cards || {};
   S.opt = Object.assign({}, defOpt, S.opt || {});
   S.day = S.day || { d: 0, n: 0 };
+  S.fday = S.fday || { d: 0, n: 0 };
   S.streak = S.streak || { last: 0, n: 0 };
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} if (window.syncSoon) window.syncSoon(); }
@@ -106,20 +112,25 @@ function preview(w, q) {
   if (c.r === 1) return [0, 2, 3, 6][q];
   return Math.max(c.i + 1, Math.round(c.i * [0, 1.2, c.e, c.e * 1.3][q]));
 }
-function rate(q) {
-  const w = cur; if (!w) return;
-  const fresh = !S.cards[w.id];
-  const c = S.cards[w.id] || { r: 0, i: 0, e: 2.5, due: today(), l: 0 };
-  const iv = preview(w, q);
+// Bewertet eine Karte (Wort oder Form) und gibt zurück, ob sie neu war. Speichert nicht.
+function applyRating(id, q) {
+  const fresh = !S.cards[id];
+  const c = S.cards[id] || { r: 0, i: 0, e: 2.5, due: today(), l: 0 };
+  const iv = preview({ id }, q);
   if (q === 0) {
     c.l++; c.r = 0; c.i = 0; c.e = Math.max(1.3, c.e - .2); c.due = today();
-    Q.splice(Math.min(3, Q.length), 0, w);
   } else {
     c.e = Math.min(3, Math.max(1.3, c.e + [0, -.15, 0, .15][q]));
     c.i = iv; c.r++; c.due = today() + iv;
   }
   c.t = Date.now();
-  S.cards[w.id] = c;
+  S.cards[id] = c;
+  return fresh;
+}
+function rate(q) {
+  const w = cur; if (!w) return;
+  const fresh = applyRating(w.id, q);
+  if (q === 0) Q.splice(Math.min(3, Q.length), 0, w);
   if (fresh) { newToday(); S.day.n++; if (extraNew) extraNew--; }
   touchStreak(); save();
   nextCard();
@@ -293,7 +304,7 @@ function renderList() {
     const head = w.cat !== last ? `<tr class="cat"><td colspan="4">${esc(w.cat)}</td></tr>` : '';
     last = w.cat;
     const s = status(w);
-    return head + `<tr><td class="a" lang="ar" ${canSay() ? `data-say="${esc(w.id)}" style="cursor:pointer"` : ''}>${esc(w.ar)}</td><td class="t">${esc(w.tr)}</td><td>${esc(w.de)}${w.note ? `<br><span class="muted small">${esc(w.note)}</span>` : ''}</td><td><span class="st ${s}">${stLabel[s]}</span></td></tr>`;
+    return head + `<tr><td class="a" lang="ar" ${canSay() ? `data-say="${esc(w.id)}" style="cursor:pointer"` : ''}>${esc(w.ar)}</td><td class="t">${esc(w.tr)}</td><td>${esc(w.de)}${w.note ? `<br><span class="muted small">${esc(w.note)}</span>` : ''}${window.FormenUI ? FormenUI.listButton(w) : ''}</td><td><span class="st ${s}">${stLabel[s]}</span></td></tr>`;
   }).join('');
 }
 $('fcat').innerHTML = '<option value="">Alle Themen</option>' + CATS.map(c => `<option>${esc(c)}</option>`).join('');
@@ -312,7 +323,8 @@ function renderOpts() {
     changed();
   });
 }
-function changed() { S.optT = Date.now(); save(); Q = []; cur = null; qz = null; ty = null; renderStats(); }
+function resetSessions() { Q = []; cur = null; qz = null; ty = null; if (window.FormenUI) FormenUI.reset(); }
+function changed() { S.optT = Date.now(); save(); resetSessions(); renderStats(); }
 $('o-new').oninput = e => { S.opt.newPerDay = +e.target.value; $('o-new-v').textContent = S.opt.newPerDay; changed(); };
 document.querySelectorAll('input[name=dir]').forEach(r => r.onchange = () => { S.opt.dir = r.value; changed(); });
 document.querySelectorAll('input[name=lv]').forEach(c => c.onchange = () => {
@@ -339,12 +351,12 @@ $('o-imp').onclick = () => {
 let resetArmed = false;
 $('o-reset').onclick = () => {
   if (!resetArmed) { resetArmed = true; $('o-reset').textContent = 'Sicher? Nochmal tippen zum Löschen'; setTimeout(() => { resetArmed = false; $('o-reset').textContent = 'Allen Fortschritt löschen'; }, 4000); return; }
-  S.cards = {}; S.day = { d: 0, n: 0 }; S.streak = { last: 0, n: 0 }; S.resetAt = Date.now(); changed();
+  S.cards = {}; S.day = { d: 0, n: 0 }; S.fday = { d: 0, n: 0 }; S.streak = { last: 0, n: 0 }; S.resetAt = Date.now(); changed();
   resetArmed = false; $('o-reset').textContent = 'Allen Fortschritt löschen'; $('o-msg').textContent = 'Fortschritt gelöscht.';
 };
 
 // ---------- Navigation ----------
-const VIEWS = ['lernen', 'quiz', 'schreiben', 'liste', 'optionen'];
+const VIEWS = ['lernen', 'quiz', 'schreiben', 'formen', 'liste', 'optionen'];
 let view = 'lernen';
 function route() {
   const h = location.hash.slice(1);
@@ -356,13 +368,15 @@ function route() {
   if (view === 'schreiben') renderType();
   if (view === 'liste') renderList();
   if (view === 'optionen') renderOpts();
+  if (window.FormenUI) FormenUI.route(view);
   renderStats();
 }
 addEventListener('hashchange', route);
 
 document.addEventListener('keydown', e => {
-  if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
-  if (view === 'lernen' && cur) {
+  if (e.target.closest('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey || document.querySelector('dialog[open]')) return;
+  if (view === 'formen') { if (window.FormenUI) FormenUI.key(e); }
+  else if (view === 'lernen' && cur) {
     if (!flipped && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); flip(); }
     else if (flipped && /^[1-4]$/.test(e.key)) rate(+e.key - 1);
   } else if (view === 'quiz' && qz) {
@@ -385,11 +399,13 @@ function merge(a, b) {
   if (resetAt) for (const id in cards) if ((cards[id].t || 0) <= resetAt) delete cards[id];
   const pick = (x, y, k) => (x[k] || 0) >= (y[k] || 0) ? x : y;
   const da = a.day || { d: 0, n: 0 }, db = b.day || { d: 0, n: 0 };
+  const fa = a.fday || { d: 0, n: 0 }, fb = b.fday || { d: 0, n: 0 };
   const sa = a.streak || { last: 0, n: 0 }, sb = b.streak || { last: 0, n: 0 };
   return {
     cards, resetAt,
     opt: pick(a, b, 'optT').opt || a.opt || b.opt, optT: Math.max(a.optT || 0, b.optT || 0),
     day: da.d === db.d ? { d: da.d, n: Math.max(da.n, db.n) } : (da.d > db.d ? da : db),
+    fday: fa.d === fb.d ? { d: fa.d, n: Math.max(fa.n, fb.n) } : (fa.d > fb.d ? fa : fb),
     streak: sa.last === sb.last ? { last: sa.last, n: Math.max(sa.n, sb.n) } : (sa.last > sb.last ? sa : sb)
   };
 }
@@ -424,10 +440,11 @@ async function sync() {
     const before = JSON.stringify(S);
     const m = merge(S, remote && typeof remote === 'object' ? remote : {});
     Object.assign(S, m);
+    S.opt = Object.assign({}, defOpt, S.opt || {});
     try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {}
     const out = JSON.stringify(S);
     if (out !== JSON.stringify(remote)) await gh('/gists/' + SY.gist, { method: 'PATCH', body: JSON.stringify({ files: { [FILE]: { content: out } } }) });
-    if (out !== before) { Q = []; cur = null; qz = null; ty = null; route(); }
+    if (out !== before) { resetSessions(); route(); }
     SY.last = Date.now(); saveSY();
     syncMsg('Synchronisiert um ' + new Date(SY.last).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }) + '.');
   } catch (e) {
@@ -459,6 +476,13 @@ document.addEventListener('visibilitychange', () => {
 });
 renderSync();
 if (SY.token) sync();
+
+// Für den Formen-Trainer (formen-ui.js): bewusst freigegebene Helfer aus diesem Block.
+window.KM = {
+  get S() { return S; },
+  $, esc, shuffle, today, preview, applyRating, punish, touchStreak, save, changed, pickDir, days, stLabel,
+  normAr, normTr, say, canSay, route: () => route(), get view() { return view; }
+};
 
 $('total').textContent = W.length;
 $('ncat').textContent = CATS.length;
