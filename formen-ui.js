@@ -334,12 +334,14 @@ function cell(f) {
     ${f.art === 'nomen' ? `<span class="muted small">${esc(f.de.replace(/ \(.*\)$/, ''))}</span>` : ''}
   </div>`;
 }
-const personHead = p => `<span lang="ar">${esc((P[p] || {}).ar || '')}</span> <span class="ftr">${esc((P[p] || {}).tr || p)}</span><br><span class="muted small">${esc(plabel(p))}</span>`;
+// Umschrift und Arabisch nebeneinander, mit Trenner, damit sie nicht ineinanderlaufen
+const pair = (tr, ar) => `<span class="pair"><span class="ftr">${esc(tr)}</span><span class="pair-sep" aria-hidden="true">·</span><span lang="ar" dir="rtl">${esc(ar)}</span></span>`;
+const personHead = p => `${pair((P[p] || {}).tr || p, (P[p] || {}).ar || '')}<br><span class="muted small">${esc(plabel(p))}</span>`;
 function openTable(key) {
   const w = D.wordByKey[key], dlg = $('ftab');
   if (!w || !dlg) return;
   const cols = COLS[w.art].filter(([forms]) => forms.split(',').some(x => w.forms[x]));
-  $('ftab-h').innerHTML = `Formen von <span class="ftr">${esc(w.tr)}</span> <span lang="ar">${esc(w.ar)}</span>`;
+  $('ftab-h').innerHTML = `Formen von ${pair(w.tr, w.ar)}`;
   $('ftab-body').innerHTML = `<p class="muted small">${esc(w.de)}${w.note ? ' · ' + esc(w.note) : ''}</p>
     <div class="scroll"><table class="forms">
       <thead><tr><th>Person</th>${cols.map(c => `<th>${esc(c[1])}</th>`).join('')}</tr></thead>
@@ -359,11 +361,18 @@ function openTable(key) {
 })();
 
 // ---------- Tabellen (Nachschlagen) ----------
-// Jede Ansicht: Auswahl oben, erster Eintrag = Überblick (Muster), danach die einzelnen Wörter.
-let lk = { art: 'verb', sel: { verb: '', praep: '', nomen: '' } };
-const LK_ARTEN = [['verb', 'Verben'], ['praep', 'Präpositionen'], ['nomen', 'Nomen']];
+// Oben die Steuerung (Suche bzw. Schalter), darunter die Tabelle. Nur die Tabelle wird neu gezeichnet,
+// damit das Suchfeld den Fokus behält.
 const VERB_SPALTEN = [['grund', 'Grundform'], ['bi', 'b-'], ['ha', 'ḥa-'], ['neg_bi', 'verneint b-'], ['neg_ha', 'verneint ḥa-']];
 const wordsOf = art => D.words.filter(w => w.art === art);
+let lk = {
+  art: 'verb',
+  sel: { verb: '', nomen: '' },                       // '' = Muster
+  vf: VERB_SPALTEN.map(c => c[0]),                     // gezeigte Verbformen
+  pw: wordsOf('praep').map(w => w.key),                // gezeigte Präpositionen
+  pp: ['pos']                                          // positiv / verneint
+};
+const LK_ARTEN = [['verb', 'Verben'], ['praep', 'Präpositionen'], ['nomen', 'Nomen']];
 const dots = '<span class="muted">…</span>';
 // Nur Vorsilbe und Endung, Stamm als „…“
 const patCell = f => (f ? `<div class="fcell">
@@ -377,52 +386,139 @@ function personTable(cols, cellFn) {
     <tbody>${PERS.map(p => `<tr><th>${personHead(p)}</th>${cols.map(c => `<td>${cellFn(c[1], p)}</td>`).join('')}</tr>`).join('')}</tbody>
   </table></div>`;
 }
-const head = w => `<span class="ftr">${esc(w.tr)}</span> <span lang="ar">${esc(w.ar)}</span>`;
-function lkSelect(options) {
-  const cur = lk.sel[lk.art];
-  return `<select id="lk-sel" aria-label="Auswahl">${options.map(([v, t]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+const head = w => pair(w.tr, w.ar);
+const title = (w, extra) => `<h3>${head(w)} <span class="muted small">${esc(extra)}</span></h3>`;
+
+// Schalter-Gruppe (Checkbox-Chips); mindestens einer bleibt an
+function chips(name, legend, items, on) {
+  return `<fieldset class="lk-chips"><legend>${esc(legend)}</legend><div class="chips">${items.map(([v, label]) =>
+    `<label class="chip"><input type="checkbox" name="${name}" value="${esc(v)}"${on.includes(v) ? ' checked' : ''}>${label}</label>`).join('')}</div></fieldset>`;
 }
+function bindChips(name, key) {
+  document.querySelectorAll(`input[name=${name}]`).forEach(c => c.onchange = () => {
+    const vals = [...document.querySelectorAll(`input[name=${name}]:checked`)].map(x => x.value);
+    if (!vals.length) { c.checked = true; return; }
+    lk[key] = vals; renderOut();
+  });
+}
+
+// Suche mit Trefferliste (Combobox): Deutsch, Arabisch oder Umschrift
+function searchWords(art, q) {
+  const ws = wordsOf(art); q = q.trim();
+  if (!q) return ws;
+  const ql = q.toLowerCase(), qa = normAr(q), qt = normTr(q);
+  // Rang: Treffer am Wortanfang (auch nach y-/ي) vor Treffern mitten im Wort; 99 = kein Treffer
+  const pos = (hay, needle) => { const i = hay.indexOf(needle); return i < 0 ? 99 : i === 0 || (i === 1 && /^[yي]/.test(hay)) ? 0 : 1; };
+  // Strenger Vergleich, der ʔ/2, ʕ/3, ḥ/7 unterscheidet: genaue Treffer zuerst (2ra → yiʔra vor yišrab)
+  const strict = t => t.toLowerCase().replace(/[ʔʾ'’]/g, '2').replace(/[ʕʿ]/g, '3').replace(/ḥ/g, '7').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const qs = strict(q);
+  const trRank = t => { const r = pos(normTr(t), qt); return r < 99 && !strict(t).includes(qs) ? r + 2 : r; };
+  const rank = w => Math.min(
+    ...w.de.toLowerCase().split(/[,;] */).map(d => pos(d, ql)),
+    ...(qa ? w.matchAr.map(a => pos(normAr(a), qa)) : qt ? w.matchTr.map(trRank) : [99]));
+  return ws.map(w => [w, rank(w)]).filter(x => x[1] < 99).sort((a, b) => a[1] - b[1]).map(x => x[0]);
+}
+function searchBox(ph) {
+  return `<div class="lk-search">
+    <div class="combo">
+      <input id="lk-q" type="search" role="combobox" aria-expanded="false" aria-controls="lk-list" aria-autocomplete="list" aria-label="${esc(ph)}" placeholder="${esc(ph)}" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <ul id="lk-list" role="listbox" hidden></ul>
+    </div>
+    <button class="btn ghost" type="button" id="lk-muster">Muster</button>
+  </div>`;
+}
+function bindSearch() {
+  const q = $('lk-q'), list = $('lk-list');
+  let hits = [], act = -1;
+  const mark = () => {
+    list.querySelectorAll('[role=option]').forEach((li, i) => li.setAttribute('aria-selected', String(i === act)));
+    if (act >= 0) { q.setAttribute('aria-activedescendant', 'lk-o' + act); $('lk-o' + act).scrollIntoView({ block: 'nearest' }); }
+    else q.removeAttribute('aria-activedescendant');
+  };
+  const show = () => {
+    hits = searchWords(lk.art, q.value); act = q.value.trim() && hits.length ? 0 : -1;
+    list.innerHTML = hits.length
+      ? hits.map((w, i) => `<li role="option" id="lk-o${i}" data-i="${i}">${pair(w.tr, w.ar)} <span class="muted">${esc(w.de)}</span></li>`).join('')
+      : '<li class="lk-none muted">Nichts gefunden</li>';
+    list.hidden = false; q.setAttribute('aria-expanded', 'true'); mark();
+  };
+  const hide = () => { list.hidden = true; q.setAttribute('aria-expanded', 'false'); q.removeAttribute('aria-activedescendant'); };
+  const choose = i => { const w = hits[i]; if (!w) return; lk.sel[lk.art] = w.key; q.value = ''; hide(); q.blur(); renderOut(); };
+  q.oninput = show;
+  q.onfocus = show;
+  q.onblur = () => setTimeout(hide, 150);
+  q.onkeydown = e => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      if (list.hidden) show();
+      if (hits.length) { act = (act + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; mark(); }
+    } else if (e.key === 'Enter') { e.preventDefault(); choose(act >= 0 ? act : 0); }
+    else if (e.key === 'Escape') { if (!list.hidden) { e.preventDefault(); hide(); } }
+  };
+  list.addEventListener('mousedown', e => e.preventDefault());
+  list.onclick = e => { const li = e.target.closest('[data-i]'); if (li) choose(+li.dataset.i); };
+  $('lk-muster').onclick = () => { lk.sel[lk.art] = ''; renderOut(); };
+}
+
 const LOOKUP = {
-  verb() {
-    const ws = wordsOf('verb');
-    const sel = lkSelect([['', 'Muster: Vorsilben und Endungen'], ...ws.map(w => [w.key, `${w.tr} · ${w.ar} – ${w.de}`])]);
-    const w = D.wordByKey[lk.sel.verb];
-    if (w) return sel + `<h3>${head(w)} <span class="muted small">${esc(w.de)}</span></h3>` +
-      personTable(VERB_SPALTEN.map(([f, t]) => [esc(t), f]), (f, p) => (w.forms[f] && w.forms[f][p] ? cell(w.forms[f][p]) : ''));
-    const m = ws.find(x => x.regel && x.klasse === 'regulär') || ws[0];
-    if (!m) return sel;
-    return sel + `<h3>Muster <span class="muted small">wie ${esc(m.tr)}</span></h3>` +
-      personTable(VERB_SPALTEN.map(([f, t]) => [esc(t), f]), (f, p) => patCell(m.forms[f] && m.forms[f][p]));
+  verb: {
+    controls: () => searchBox('Verb suchen: Deutsch, Arabisch oder Umschrift') +
+      chips('lk-vf', 'Formen', VERB_SPALTEN.map(([f, t]) => [f, esc(t)]), lk.vf),
+    bind() { bindSearch(); bindChips('lk-vf', 'vf'); },
+    out() {
+      const ws = wordsOf('verb');
+      const cols = VERB_SPALTEN.filter(c => lk.vf.includes(c[0])).map(([f, t]) => [esc(t), f]);
+      const w = D.wordByKey[lk.sel.verb];
+      if (w) return title(w, w.de) + personTable(cols, (f, p) => (w.forms[f] && w.forms[f][p] ? cell(w.forms[f][p]) : ''));
+      const m = ws.find(x => x.regel && x.klasse === 'regulär') || ws[0];
+      return m ? `<h3>Muster <span class="muted small">wie ${esc(m.tr)}</span></h3>` +
+        personTable(cols, (f, p) => patCell(m.forms[f] && m.forms[f][p])) : '';
+    }
   },
-  praep() {
-    const ws = wordsOf('praep');
-    const sel = lkSelect([['', 'Alle Präpositionen'], ['neg', 'Alle Präpositionen, verneint'], ...ws.map(w => [w.key, `${w.tr} · ${w.ar} – ${w.de}`])]);
-    const w = D.wordByKey[lk.sel.praep];
-    if (w) return sel + `<h3>${head(w)} <span class="muted small">${esc(w.de)}</span></h3>` +
-      personTable([['positiv', 'pos'], ['verneint', 'neg']].filter(c => w.forms[c[1]]), (f, p) => (w.forms[f][p] ? cell(w.forms[f][p]) : ''));
-    const form = lk.sel.praep === 'neg' ? 'neg' : 'pos';
-    return sel + personTable(ws.filter(x => x.forms[form]).map(x => [head(x), x]), (x, p) => (x.forms[form][p] ? cell(x.forms[form][p]) : ''));
+  praep: {
+    controls: () => chips('lk-pw', 'Präpositionen', wordsOf('praep').map(w => [w.key, pair(w.tr, w.ar)]), lk.pw) +
+      chips('lk-pp', 'Form', [['pos', 'positiv'], ['neg', 'verneint']], lk.pp),
+    bind() { bindChips('lk-pw', 'pw'); bindChips('lk-pp', 'pp'); },
+    out() {
+      const both = lk.pp.length > 1;
+      const cols = [];
+      wordsOf('praep').filter(w => lk.pw.includes(w.key)).forEach(w => lk.pp.forEach(pp => {
+        if (!w.forms[pp]) return;
+        const sub = both ? (pp === 'neg' ? 'verneint' : 'positiv') : w.de;
+        cols.push([`${head(w)}<br><span class="muted small">${esc(sub)}</span>`, w.forms[pp]]);
+      }));
+      if (!cols.length) return '<p class="muted">Zu dieser Auswahl gibt es keine Formen.</p>';
+      return personTable(cols, (forms, p) => (forms[p] ? cell(forms[p]) : ''));
+    }
   },
-  nomen() {
-    const ws = wordsOf('nomen');
-    const sel = lkSelect([['', 'Muster: Endungen'], ...ws.map(w => [w.key, `${w.tr} · ${w.ar} – ${w.de}`])]);
-    const w = D.wordByKey[lk.sel.nomen];
-    if (w) return sel + `<h3>${head(w)} <span class="muted small">${esc(w.de)}</span></h3>` +
-      personTable([['Besitz', 'poss']], (f, p) => (w.forms.poss && w.forms.poss[p] ? cell(w.forms.poss[p]) : ''));
-    // Eine Spalte je Nomen-Klasse, mit dem ersten Nomen der Klasse als Beispiel
-    const ex = ['K', 'KK', 'F', 'V'].map(k => ws.find(x => x.klasse === k && x.forms.poss)).filter(Boolean);
-    return sel + personTable(ex.map(x => [`wie ${head(x)}`, x]), (x, p) => {
-      const f = x.forms.poss[p];
-      return f ? patCell(f) + exCell(f) : '';
-    });
+  nomen: {
+    controls: () => searchBox('Nomen suchen: Deutsch, Arabisch oder Umschrift'),
+    bind() { bindSearch(); },
+    out() {
+      const ws = wordsOf('nomen');
+      const w = D.wordByKey[lk.sel.nomen];
+      if (w) return title(w, w.de) + personTable([['Besitz', 'poss']], (f, p) => (w.forms.poss && w.forms.poss[p] ? cell(w.forms.poss[p]) : ''));
+      // Eine Spalte je Nomen-Klasse, mit dem ersten Nomen der Klasse als Beispiel
+      const ex = ['K', 'KK', 'F', 'V'].map(k => ws.find(x => x.klasse === k && x.forms.poss)).filter(Boolean);
+      return '<h3>Muster</h3>' + personTable(ex.map(x => [`wie ${head(x)}`, x]), (x, p) => {
+        const f = x.forms.poss[p];
+        return f ? patCell(f) + exCell(f) : '';
+      });
+    }
   }
 };
+function renderOut() {
+  const o = $('lk-out'); if (!o) return;
+  o.innerHTML = LOOKUP[lk.art].out();
+  const m = $('lk-muster'); if (m) m.setAttribute('aria-pressed', String(!lk.sel[lk.art]));
+}
 function renderLookup(v) {
+  const L = LOOKUP[lk.art];
   v.innerHTML = `<div class="lk-tabs" role="tablist" aria-label="Thema">${LK_ARTEN.map(([a, t]) => `<button role="tab" data-lk="${a}" aria-selected="${a === lk.art}">${t}</button>`).join('')}</div>
-    <div class="panel lk-panel">${LOOKUP[lk.art]()}</div>`;
+    <div class="panel lk-panel"><div class="lk-ctl">${L.controls()}</div><div id="lk-out"></div></div>`;
   v.querySelectorAll('[data-lk]').forEach(b => b.onclick = () => { lk.art = b.dataset.lk; render(); });
-  const s = $('lk-sel');
-  if (s) s.onchange = () => { lk.sel[lk.art] = s.value; render(); $('lk-sel').focus(); };
+  L.bind();
+  renderOut();
 }
 
 // ---------- Wortliste: Knopf „Formen“ ----------

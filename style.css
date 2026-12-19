@@ -166,7 +166,20 @@ table.forms{border-collapse:collapse;width:100%}
 .lk-tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tq)}
 .lk-tabs button:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}
 .lk-panel{padding:14px}
-.lk-panel select{width:100%;max-width:480px}
+.pair{display:inline-flex;align-items:baseline;gap:.4em;flex-wrap:wrap}
+.pair-sep{color:var(--muted);font-weight:400}
+.forms tbody th .pair{flex-wrap:nowrap;white-space:nowrap}
+.lk-search{display:flex;gap:8px;align-items:flex-start}
+.combo{position:relative;flex:1 1 auto;max-width:480px}
+.combo input{width:100%}
+#lk-list{position:absolute;z-index:5;top:calc(100% + 4px);inset-inline:0;margin:0;padding:4px;list-style:none;background:var(--panel);border:1.5px solid var(--line);border-radius:12px;max-height:min(320px,50vh);overflow-y:auto;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+#lk-list li{padding:8px 10px;border-radius:8px;cursor:pointer;min-height:40px;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}
+#lk-list li [lang=ar]{font-size:20px}
+#lk-list li[aria-selected=true],#lk-list li:hover{background:var(--tq-soft)}
+#lk-list .lk-none{cursor:default}
+#lk-muster[aria-pressed=true]{background:var(--tq);color:light-dark(#fff,#06201e)}
+.lk-chips{margin:12px 0 0}
+.lk-chips .chip [lang=ar]{font-size:17px}
 .lk-panel h3{margin:14px 0 6px;font-size:20px}
 .lk-panel h3 [lang=ar]{font-size:24px}
 .lk-scroll{margin-top:10px}
