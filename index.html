@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalām Maṣri – Ägyptisch-Arabisch Vokabeltrainer</title>
+<meta name="claude:search" content="Ein Vokabeltrainer für Ägyptisch-Arabisch (Dialekt aus Kairo, kein Hocharabisch) mit über 1000 Alltagswörtern in arabischer Schrift, Umschrift und Deutsch. Man lernt mit Karteikarten und Wiederholungssystem, Multiple-Choice-Quiz und Schreibübungen. Lapisblaues Kopfband, sandfarbener Grund, große arabische Schrift. Ähnlich wie Anki oder ein Karteikasten.">
+<meta name="description" content="Vokabeltrainer für Ägyptisch-Arabisch mit Karteikarten, Quiz und Schreibübung.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Noto+Naskh+Arabic:wght@500;700&family=Reem+Kufi:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="band">
+  <div class="wrap top">
+    <a class="brand" href="#lernen" aria-label="Start">
+      <span class="brand-ar" lang="ar" dir="rtl">كلام مصري</span>
+      <span class="brand-de">Kalām Maṣri · Ägyptisch-Arabisch lernen</span>
+    </a>
+    <div class="stats" id="stats" aria-live="polite"></div>
+  </div>
+  <nav class="wrap tabs" aria-label="Bereiche">
+    <a href="#lernen" data-v="lernen">Lernen</a>
+    <a href="#quiz" data-v="quiz">Quiz</a>
+    <a href="#schreiben" data-v="schreiben">Schreiben</a>
+    <a href="#liste" data-v="liste">Wortliste</a>
+    <a href="#optionen" data-v="optionen">Optionen</a>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section id="v-lernen" class="view" hidden></section>
+  <section id="v-quiz" class="view" hidden></section>
+  <section id="v-schreiben" class="view" hidden></section>
+
+  <section id="v-liste" class="view" hidden>
+    <div class="bar">
+      <input id="q" type="search" placeholder="Suchen: Deutsch, Arabisch oder Umschrift" aria-label="Wortliste durchsuchen">
+      <select id="fcat" aria-label="Thema"></select>
+      <select id="fst" aria-label="Status">
+        <option value="">Alle</option>
+        <option value="neu">Noch nicht gelernt</option>
+        <option value="lernt">Am Lernen</option>
+        <option value="sicher">Sicher (3+ Wochen)</option>
+      </select>
+    </div>
+    <p class="muted small" id="lcount"></p>
+    <div class="scroll"><table class="list">
+      <thead><tr><th>Arabisch</th><th>Umschrift</th><th>Deutsch</th><th>Status</th></tr></thead>
+      <tbody id="lbody"></tbody>
+    </table></div>
+  </section>
+
+  <section id="v-optionen" class="view" hidden>
+    <div class="opts">
+      <div class="panel">
+        <h2>Lernen</h2>
+        <label class="row" for="o-new">Neue Wörter pro Tag: <b id="o-new-v"></b></label>
+        <input id="o-new" type="range" min="5" max="50" step="5">
+        <fieldset>
+          <legend>Richtung</legend>
+          <label><input type="radio" name="dir" value="ar"> Arabisch → Deutsch</label>
+          <label><input type="radio" name="dir" value="de"> Deutsch → Arabisch</label>
+          <label><input type="radio" name="dir" value="mix"> Gemischt</label>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="o-tr"> Umschrift schon auf der Vorderseite zeigen</label>
+        <label class="check"><input type="checkbox" id="o-voice"> Vorlese-Knopf zeigen (Browser-Stimme)</label>
+        <p class="muted small">Die Vorlese-Stimme kommt vom Gerät. Gibt es keine ägyptische Stimme (ar-EG), klingt sie nach Hocharabisch: verlass dich dann lieber auf die Umschrift.</p>
+      </div>
+      <div class="panel">
+        <h2>Welche Wörter?</h2>
+        <fieldset>
+          <legend>Stufen</legend>
+          <label><input type="checkbox" name="lv" value="1"> Stufe 1: Basis</label>
+          <label><input type="checkbox" name="lv" value="2"> Stufe 2: Aufbau</label>
+          <label><input type="checkbox" name="lv" value="3"> Stufe 3: Erweitert</label>
+        </fieldset>
+        <p class="small"><b>Themen</b> (keins gewählt = alle)</p>
+        <div class="chips" id="o-cats"></div>
+      </div>
+      <div class="panel">
+        <h2>Umschrift lesen</h2>
+        <ul class="legend">
+          <li><b>ʕ</b> ʿAin ع (Schreibübung: 3)</li>
+          <li><b>ʔ</b> Stimmabsatz ء, auch für ق gesprochen (2)</li>
+          <li><b>ḥ</b> scharfes h ح (7)</li>
+          <li><b>x</b> ch wie in „Bach“ خ (5 oder kh)</li>
+          <li><b>ġ</b> Gaumen-r غ (gh)</li>
+          <li><b>š</b> sch ش (sh)</li>
+          <li><b>g</b> ج wird in Kairo als g gesprochen</li>
+          <li><b>ṭ ḍ ṣ ẓ</b> „dunkle“ Laute ط ض ص ظ</li>
+          <li><b>ā ī ū ē ō</b> lange Vokale</li>
+        </ul>
+        <p class="muted small">Verben stehen als „er hat …“ / „er …“, z. B. katab / yiktib. Für die normale Gegenwart kommt <b>bi-</b> davor (biyiktib = er schreibt), für die Zukunft <b>ḥa-</b> (ḥayiktib).</p>
+      </div>
+      <div class="panel">
+        <h2>Fortschritt sichern</h2>
+        <p class="small">Dein Fortschritt liegt nur in diesem Browser. Kopiere ihn, um ihn auf ein anderes Gerät zu bringen.</p>
+        <div class="btns">
+          <button id="o-exp" class="btn">Fortschritt kopieren</button>
+          <button id="o-imp" class="btn ghost">Einfügen &amp; laden</button>
+        </div>
+        <textarea id="o-txt" rows="4" placeholder="Hier erscheint der kopierte Fortschritt, oder füge einen ein." aria-label="Fortschritt als Text"></textarea>
+        <p class="small" id="o-msg" aria-live="polite"></p>
+        <button id="o-reset" class="btn danger">Allen Fortschritt löschen</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="wrap foot muted small">
+  Nur ägyptischer Dialekt (ʕāmmiyya), kein Hocharabisch. Wortschatz: <span id="total"></span> Wörter in <span id="ncat"></span> Themen.
+</footer>
+
+<script src="words1.js"></script>
+<script src="words2.js"></script>
+<script src="words3.js"></script>
+<script src="words4.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
